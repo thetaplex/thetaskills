@@ -9,9 +9,11 @@ Every change also rewrites docket/DOCKET.md.
                 [--title T] [--detail D]
   docket.py list                      open first, then priority 3 to 1, then due date
   docket.py ics --title T --start 2026-11-25T10:00 [--end ...] [--location L]
-                [--description D] [--filename F]   writes docket/calendar/<slug>.ics
+                [--description D] [--filename F] [--tz ZONE]
+                                      writes docket/calendar/<slug>.ics in UTC
 
-DATE is YYYY-MM-DD or YYYY-MM-DDTHH:MM. Priority 3 is urgent, 2 normal, 1 low.
+DATE is YYYY-MM-DD or YYYY-MM-DDTHH:MM. Timed values are this machine's local time,
+or the IANA ZONE given with --tz (e.g. Asia/Kolkata). Priority 3 is urgent, 2 normal, 1 low.
 """
 import argparse
 import datetime
@@ -19,6 +21,7 @@ import json
 import os
 import re
 import sys
+import zoneinfo
 
 JSON = os.path.join("docket", "docket.json")
 MD = os.path.join("docket", "DOCKET.md")
@@ -65,14 +68,30 @@ def save(items):
         f.write("\n".join(out if items else out + ["No items recorded."]) + "\n")
 
 
-def date(raw):
-    """YYYY-MM-DD -> (YYYYMMDD, True); YYYY-MM-DDTHH:MM[:SS] -> (YYYYMMDDTHHMMSS, False)."""
+def date(raw, tz=None):
+    """YYYY-MM-DD -> (YYYYMMDD, True); YYYY-MM-DDTHH:MM[:SS] -> (YYYYMMDDTHHMMSSZ, False), in UTC.
+    Naive times are system local time unless tz (a zoneinfo.ZoneInfo) is given."""
     d = re.sub(r"\D", "", raw)
     if len(d) == 8:
         return d, True
     if len(d) in (12, 14):
-        return f"{d[:8]}T{d[8:12]}{d[12:] or '00'}", False
+        try:
+            naive = datetime.datetime(int(d[:4]), int(d[4:6]), int(d[6:8]), int(d[8:10]),
+                                      int(d[10:12]), int(d[12:] or 0))
+        except ValueError:
+            sys.exit(f"bad date '{raw}': use YYYY-MM-DD or YYYY-MM-DDTHH:MM")
+        local = naive.replace(tzinfo=tz) if tz else naive.astimezone()
+        return f"{local.astimezone(datetime.timezone.utc):%Y%m%dT%H%M%S}Z", False
     sys.exit(f"bad date '{raw}': use YYYY-MM-DD or YYYY-MM-DDTHH:MM")
+
+
+def zone(name):
+    if not name:
+        return None
+    try:
+        return zoneinfo.ZoneInfo(name)
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+        sys.exit(f"unknown time zone '{name}': use an IANA name like Asia/Kolkata or America/New_York")
 
 
 def add(a):
@@ -120,15 +139,16 @@ def slug(s):
 
 
 def ics(a):
-    start, all_day = date(a.start)
+    tz = zone(a.tz)
+    start, all_day = date(a.start, tz)
     val = ";VALUE=DATE" if all_day else ""
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//thetaskills//docket//EN",
              "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
              f"UID:{slug(a.title + '-' + a.start)}@docket",
              f"DTSTAMP:{datetime.datetime.now(datetime.timezone.utc):%Y%m%dT%H%M%SZ}",
-             f"DTSTART{val}:{start}"]  # local (floating) time
+             f"DTSTART{val}:{start}"]
     if a.end:
-        end, end_day = date(a.end)
+        end, end_day = date(a.end, tz)
         lines.append(f"DTEND{';VALUE=DATE' if end_day else ''}:{end}")
     lines.append(f"SUMMARY:{esc(a.title)}")
     if a.location:
@@ -165,7 +185,7 @@ def main():
     c = sub.add_parser("ics")
     c.add_argument("--title", required=True)
     c.add_argument("--start", required=True)
-    for k in ("end", "location", "description", "filename"):
+    for k in ("end", "location", "description", "filename", "tz"):
         c.add_argument(f"--{k}")
     c.set_defaults(fn=ics)
     args = p.parse_args()

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `manage-docket`: `.ics` events are written in UTC, so calendars in another time zone show the right hour. New `--tz` option.
+
 ## [0.4.0] - 2026-11-18
 
 ### Added

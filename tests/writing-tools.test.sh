@@ -54,7 +54,7 @@ python3 "$DOCKET" add --title "renew cert" | grep -q "^exists \[D1\]" || die "do
 python3 "$DOCKET" add --kind event --title "Review" --due 2026-11-25T10:00 >/dev/null
 python3 "$DOCKET" update D1 --status done | grep -q "done" || die "update"
 grep -q "^- \[x\] \[D1\]" docket/DOCKET.md || die "DOCKET.md"
-python3 "$DOCKET" ics --title "Review, arch" --start 2026-11-25T10:00 --end 2026-11-25T11:00 >/dev/null
+TZ=UTC python3 "$DOCKET" ics --title "Review, arch" --start 2026-11-25T10:00 --end 2026-11-25T11:00 >/dev/null
 grep -q "DTSTART:20261125T100000" docket/calendar/review-arch.ics || die "ics start"
 grep -q 'SUMMARY:Review\\, arch' docket/calendar/review-arch.ics || die "ics escape"
 python3 "$DOCKET" update D9 --status done 2>/dev/null && die "unknown key passed"
