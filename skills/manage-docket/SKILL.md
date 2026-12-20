@@ -37,8 +37,9 @@ The `ics` command does not add the event to the Docket. First add it with `--kin
 - `--title`, and `--start` like `2026-11-25T10:00`
 - `--end`: for "1 hour from 10:00", give `2026-11-25T11:00`
 - `--location` and `--description` if you have them
+- `--tz` if the times are in another zone, like `--tz America/New_York`
 
-It writes a `.ics` file in `docket/calendar/` that Apple Calendar, Outlook and Google Calendar open. Times are local time.
+It writes a `.ics` file in `docket/calendar/` that Apple Calendar, Outlook and Google Calendar open. Times are read as this computer's local time, or the zone given with `--tz`, and written in UTC so every calendar shows the right hour.
 
 ## 5. Report
 
